@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Primitive Definitions
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Admin check - using the provided user email as a bootstrap admin
+    function isAdmin() { 
+      return isSignedIn() && (
+        request.auth.token.email == "cholarajubhuvan9@gmail.com" && 
+        request.auth.token.email_verified == true
+      ); 
+    }
+
+    // 2. Validation Blueprints
+    
+    function isValidUser(data) {
+      return data.keys().hasAll(['userId', 'email']) &&
+             data.keys().size() <= 4 &&
+             data.userId == request.auth.uid &&
+             data.email is string &&
+             data.email.size() <= 256;
+    }
+
+    function isValidMilkSlip(data) {
+      return data.keys().hasAll(['userId', 'date', 'liters', 'totalAmount']) &&
+             data.userId == request.auth.uid &&
+             data.liters is number && data.liters > 0 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             (data.get('fatPercent', 0) is number) &&
+             (data.get('snfPercent', 0) is number);
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['userId', 'date', 'category', 'amount']) &&
+             data.userId == request.auth.uid &&
+             data.amount is number && data.amount > 0 &&
+             data.category in ['Fodder', 'Medical', 'Labor', 'Electricity', 'Medicine', 'Other'];
+    }
+
+    function isValidCow(data) {
+      return data.keys().hasAll(['userId', 'name']) &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100;
+    }
+
+    // 3. Match Blocks
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'baseMilkRate']);
+      
+      match /milkSlips/{slipId} {
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow get: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(slipId) && isValidMilkSlip(incoming());
+        allow update: if isOwner(userId) && isValidMilkSlip(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['liters', 'fatPercent', 'snfPercent', 'ratePerLiter', 'totalAmount', 'cowId']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /expenses/{expenseId} {
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow get: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(expenseId) && isValidExpense(incoming());
+        allow update: if isOwner(userId) && isValidExpense(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['category', 'amount', 'description', 'date', 'cowId']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /cows/{cowId} {
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow get: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidId(cowId) && isValidCow(incoming());
+        allow update: if isOwner(userId) && isValidCow(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['name', 'breed', 'tagNumber', 'status']);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

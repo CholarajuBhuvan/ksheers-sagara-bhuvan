@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Basic user information and settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "baseMilkRate": { "type": "number", "description": "Base rate per liter if fixed" }
+      },
+      "required": ["userId", "email"]
+    },
+    "MilkSlip": {
+      "title": "Daily Milk Slip",
+      "description": "Records of daily milk production and sales.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "liters": { "type": "number" },
+        "fatPercent": { "type": "number" },
+        "snfPercent": { "type": "number" },
+        "ratePerLiter": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "cowId": { "type": "string", "description": "Optional reference to a specific cow" }
+      },
+      "required": ["userId", "date", "liters", "totalAmount"]
+    },
+    "Expense": {
+      "title": "Expense Entry",
+      "description": "Records of farm-related expenditures.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "category": { "type": "string", "enum": ["Fodder", "Medical", "Labor", "Electricity", "Medicine", "Other"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "cowId": { "type": "string", "description": "Optional reference if expense is for a specific cow" }
+      },
+      "required": ["userId", "date", "category", "amount"]
+    },
+    "Cow": {
+      "title": "Cow Profile",
+      "description": "Information about individual cows for profitability analysis.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "breed": { "type": "string" },
+        "tagNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["Milking", "Dry", "Pregnant", "Heifer"] }
+      },
+      "required": ["userId", "name"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/users/{userId}/milkSlips/{slipId}": {
+      "schema": "MilkSlip",
+      "description": "Milk collection slips for a user"
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "Expense logs for a user"
+    },
+    "/users/{userId}/cows/{cowId}": {
+      "schema": "Cow",
+      "description": "Cows owned by the user"
+    }
+  }
+}

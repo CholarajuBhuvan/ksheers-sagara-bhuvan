@@ -1,0 +1,8 @@
+{
+  "name": "ksheera-sagara-android-stub",
+  "version": "1.0.0",
+  "description": "Android Pivot. Build via Gradle.",
+  "scripts": {
+    "build": "echo 'Android project - building via compile_applet'"
+  }
+}
